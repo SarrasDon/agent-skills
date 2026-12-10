@@ -1,56 +1,77 @@
 ---
 name: plan-audit
-description: "Audit a ce-plan implementation plan for execution cost before ce-work runs: oversized or orchestrator-bound units, unbounded failure paths, verbose-output accumulation, repeated broad gates, and parallelism. Use after a plan is written, before implementation, or when a plan's units look large. Reports findings and can apply sizing fixes to the plan file."
+description: "Audit a ce-plan implementation plan for what it will cost to execute, and optionally fix its unit sizing. Use after ce-plan writes a plan and before ce-work runs it, or when a plan's units look large."
 ---
 
 # Plan Audit
 
-Run on an implementation-ready plan after `ce-plan` and before `ce-work`. Never run it on a plan that `ce-work` is currently executing. This does **not** judge whether the plan is correct — `ce-doc-review` owns that. It judges what the plan will cost to run.
+Run this on an implementation-ready plan after `ce-plan` and before `ce-work`. Do not run it while `ce-work` executes the plan. It does not judge if the plan is correct. `ce-doc-review` does that. It judges what the plan will cost to run.
 
 ## Why size matters
 
-An agent re-reads its entire context every turn, so a dispatch costs roughly turns × average context, and context grows with every file and command output it reads. Cost therefore grows faster than linearly with a unit's length: one long unit costs more than the same work done as several short ones. The orchestrator's own context is the most expensive in any run, so work that stays in the session costs more than the same work in a worker.
+An agent re-reads its whole context every turn. A unit's cost is about its turns multiplied by its average context, and context grows with every file and command output. So one long unit costs more than the same work as several short units. The orchestrator's context is the most expensive one in a run, and `ce-work` keeps authoritative verification and commits there.
+
+## What this skill leaves to others
+
+- **Dispatch and parallel waves.** `ce-work` decides layers, file contention, shared surfaces, worker caps and batching of small units at dispatch. Do not count parallel units or predict waves.
+- **Plan correctness and generic unit quality.** `ce-plan` deepening and `ce-doc-review` cover vague units, missing paths, test categories and U-ID stability.
 
 ## Input
 
-Plan path as an argument; otherwise the newest file in `docs/plans/`. Read `## Implementation Units` and `## Verification Contract`, plus any section a unit points at by name (a KTD checklist, an Assumptions entry) — you cannot count files a unit describes by reference otherwise. Skip the rest.
+Take the plan path from the argument. Otherwise use the newest `*.md` or `*.html` file in `<root>/plans/`. `<root>` is `docs_root` from `.compound-engineering/config.yaml`, or `docs` when that is unset. Map the headings first, then read only these sections:
 
-## Size signals
+- `## Implementation Units`: each `### U<N>.` unit and its Goal, Dependencies, Files, Approach, Execution note, Test scenarios and Verification.
+- `## Verification Contract`: the repo commands and gates. Unit `Verification` states outcomes, so commands live here.
+- `## Goal Capsule`: its stop conditions.
+- Any section a unit cites by ID, such as a KTD or an assumption. You cannot count files that a unit names only by reference.
 
-Note which of these each unit carries. A signal is a reason the unit will run long, not a score; several together make the case for a split.
+## Unit signals
 
-- **Many files.** Count files the unit edits — exclude generated files it only regenerates and files it only reads; count a conditional edit ("only if X needs a change") as edited. If `Files:` is a predicate ("any file a failing test points at") rather than a list, flag `unbounded` — the plan should enumerate.
-- **Many test scenarios.** A scenario is one assertable behaviour: a bullet naming seven tests counts seven, a bullet naming a test family counts its members (open the test file if you must). Scenarios deferred to a later unit belong to that unit; overlapping deferrals to the same unit count once.
-- **Broad suite.** `Verification` runs a full or integration suite rather than a targeted build, vet, or single-package test.
-- **Iterates until green** (fix failures, reconcile a test surface). Strongest when the plan does not state which failures already exist on clean `origin/main`: with no baseline the unit debugs inherited breakage as its own and has no point at which it knows to stop. Skip when the git signal applies — mechanics already imply iteration.
-- **Git, migration, or deploy mechanics.** Heavier for every commit the rebase can pause on; count commits replayed, not predicted conflicts — a conflict-free autosquash is one command, not one stop per commit. Always orchestrator-bound.
-- **Expensive local check CI already covers** — container-backed, corpus, or long-running. Local checks should be the focused static, generator, and query-shape ones; propose deferring the expensive evidence to CI and say so in the unit's `Verification`. Keeping it local needs an explicit user override.
-- **Unbounded failure path.** No stated retry limit, or a retry that repeats the strategy that just failed. A bounded path is one retry with a materially different approach, then the slice returns to the orchestrator. Chained recovery dispatches (`retry`, then `reclaimed`, then `execute-now`) are the same unit paid for three times at full context.
+Note the signals on each unit. A signal is a reason the unit will run long, not a score.
 
-## Verdicts
+| Signal | Threshold or cue |
+|---|---|
+| Many files | 10 or more edited files. This is `ce-work`'s own line for work that needs a plan. Count a conditional edit as edited. Do not count files the unit only reads or only regenerates. If `Files` is a predicate ("any file a failing test names"), flag `unbounded` and ask for a list. |
+| Many test scenarios | More than 12 (provisional, no measured basis). A scenario is one assertable behaviour, so a bullet that names seven tests counts seven. A scenario deferred to a later unit counts on that unit, once. |
+| Broad gate | The Verification Contract maps a full or integration suite to this unit, not a focused build, lint or single-package test. |
+| Iterates until green | The unit fixes failures or reconciles a test surface, and the plan does not say which failures already exist on the base branch. Without that baseline the unit debugs inherited breakage and has no stop point. |
+| Git, migration or deploy mechanics | Always orchestrator-bound. Weight a rebase by the commits it replays, not by conflicts you predict. |
+| Expensive local check | A container-backed, corpus or long-running check that CI already runs. Propose to leave it to CI. Keep it local only if the user says so. |
+| No failure bound | Neither the Execution note nor the Goal Capsule stop conditions limit retries, or a retry repeats the strategy that just failed. |
 
-Four independent flags, not one enum. A unit may carry all four.
+## Flags
 
-- **`split`** — the unit carries several signals, or its title or Goal joins several deliverables ("X, Y and Z" is the seam). Split along the deliverables. An orchestrator-bound unit with a dispatchable interior (run the suite in session, fix clusters in workers, fold in session) is split too: pull the workers out and keep the session part small.
-- **`truncate`** — `Verification` or `Approach` runs a suite, generator, build, or verbose CLI with untruncated output. Propose the log-file form: write to a log, echo on success, `tail` only on failure. Always applies to orchestrator-bound units.
-- **`orchestrator-bound`** — cannot be dispatched. Name which parts could still go to a worker.
-- **`unbounded-retry`** — no bound on failure. Propose the bound: one retry with a different strategy, then hand back.
+A unit can carry any number of these flags.
 
-## Parallelism
-
-Read `Dependencies:`. Two units can run in parallel only when neither depends on the other and they share no file. Report how many units are parallelisable. If the chain is strictly serial, say so and do not flag file contention — it costs nothing when nothing could have run side by side anyway.
+- **`split`**: the unit has two or more signals, or its Goal joins separate deliverables ("X, Y and Z" is the seam). Split along the deliverables. Do not split below the size that repays a worker's ramp-up. `ce-work` would batch the pieces again, and `ce-plan` rejects micro-steps. For an orchestrator-bound unit with work a worker could do, move that work into its own unit and keep the orchestrator part small.
+- **`orchestrator-bound`**: the unit cannot go to a worker. Name the parts that still could.
+- **`truncate`**: a Verification Contract command for this unit runs a suite, generator, build or verbose CLI and prints all of its output. Propose the log-file form: write to a log, print one line on success, and `tail` the log only on failure. This always applies to orchestrator-bound units.
+- **`unbounded-retry`**: propose the bound in the unit's Execution note. Allow one retry with a different strategy, then return the unit to the orchestrator.
 
 ## Plan-level findings
 
-Two costs no single unit shows. Report them above the table — either one outweighs any individual unit's flags.
+No single unit shows these costs. Report them above the table.
 
-- **Repeated broad gates.** Count the units whose `Verification` runs the broad suite. More than two is one gate placed wrong, not N independent costs: prove each slice with focused checks, review once the core is assembled, then one remediation pass and one final gate. Say which units should drop to focused checks.
-- **Missing preflight.** Generators, migration tooling, integration access, and the focused test commands are confirmed once, before any unit that depends on them dispatches. Without that, a broken prerequisite is discovered inside a worker and paid for as rework across every unit that already ran.
+- **Repeated broad gates.** More than two units run the broad suite in the Verification Contract. Prove each unit with focused checks and run the broad suite once, at the end. Name the units that should drop to focused checks.
+- **Missing preflight.** Nothing confirms generators, migration tools, integration access and the focused test commands before the first unit that needs them. Without that step, a worker finds the broken prerequisite and every unit that already ran pays for rework.
+- **Missing baseline.** The plan does not record which checks already fail on the base branch. Every "iterates until green" unit inherits this gap.
+- **Needless dependency.** A unit's `Dependencies` names a unit whose files and contracts it does not use. That forces serial work that `ce-work` would otherwise run in parallel. Name the edge to remove.
 
 ## Output
 
-Headline first: which units are orchestrator-resident, and for a unit with a dispatchable interior, which part. Then plan-level findings, if any. Then one table — unit, signals, flags, one-line reason. Then proposed edits. Nothing else.
+1. One line: which units are orchestrator-bound and which part of each could go to a worker.
+2. Plan-level findings, one line each.
+3. One table with these columns: unit, signals, flags, fix.
+4. Nothing else.
 
 ## Apply mode
 
-With `apply`, edit the plan in place: split flagged units into lettered sub-units keeping the U-ID prefix (`U4a`, `U4b`) and carrying dependencies forward; rewrite verbose commands to the log-file form. Never alter a unit's Goal, Requirements, or Test Scenarios. Report a diff summary and stop.
+With `apply`, edit the plan file in place and follow `ce-plan`'s rules:
+
+- **Split.** The original unit keeps its U-ID and the first deliverable. Each new unit takes the next unused U-ID. Never renumber.
+- **Move, never rewrite.** Each R-ID and each test scenario moves to exactly one of the new units. Keep the Goal, Requirements and Test scenarios text as it was.
+- **Re-point.** Update every `Dependencies` entry that named the split unit. Update the Unit Index if the plan has one.
+- **Commands.** Put the log-file form in the Verification Contract. Put retry bounds in the unit's Execution note. Never put shell commands in a unit's Approach or Verification.
+- **Edit in place.** Do not leave strikethrough or a "resolutions" layer.
+
+Then report a short diff summary and stop.
