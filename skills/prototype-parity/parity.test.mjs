@@ -1,5 +1,10 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, symlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test } from "node:test"
+import { fileURLToPath } from "node:url"
 import { diff } from "./parity.mjs"
 
 const page = (font, outcome, controls) => ({
@@ -35,4 +40,12 @@ test("a repeated control that differs shows; fields pair by a shared name, then 
   assert.match(out, /control \| select "select-one" ↔ "Field" box \| h35 \| h36/)
   assert.match(out, /control \| input:text "Min" ↔ "Amount from" box \| h34 \| h30/)
   assert.match(out, /control \| input:text "Other" \| missing/)
+})
+
+test("runs through a symlinked skill folder, as link.sh installs it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "parity-"))
+  symlinkSync(fileURLToPath(new URL(".", import.meta.url)), join(dir, "skill"))
+  const run = spawnSync(process.execPath, [join(dir, "skill", "parity.mjs")], { encoding: "utf8" })
+  assert.equal(run.status, 2)
+  assert.match(run.stderr, /usage: node parity\.mjs dump/)
 })

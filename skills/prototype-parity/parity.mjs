@@ -1,5 +1,5 @@
 // Dump a page's rendered structure and computed styles, or diff two dumps. See SKILL.md.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -7,7 +7,7 @@ import { parseArgs } from "node:util"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
 const [mode, ...rest] = process.argv.slice(2)
-const cli = import.meta.url === pathToFileURL(process.argv[1]).href
+const cli = import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 
 if (cli && mode === "dump") {
   const { values, positionals } = parseArgs({
