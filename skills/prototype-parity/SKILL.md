@@ -12,7 +12,7 @@ A design handed over as HTML is a specification you can run. Most misses come fr
 
 This skill replaces each habit. Read the source whole, build from the design's structure, and measure both sides the same way.
 
-The helper is `parity.mjs` (with `dump.js`) in this skill's folder. It needs Node 22 or later and a project with Playwright installed.
+The helper is `parity.mjs` in this skill's folder. It uses `dump.js` and `diff.mjs` from the same folder. It needs Node 22 or later and a project with Playwright installed.
 
 ## 1. Get the source
 

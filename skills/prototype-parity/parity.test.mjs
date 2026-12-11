@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { diff } from "./parity.mjs"
+import { diff } from "./diff.mjs"
 
 const page = (font, outcome, controls) => ({
   root: { width: 1092, maxWidth: "1180px" },
