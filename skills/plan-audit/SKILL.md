@@ -12,9 +12,9 @@ Do not run it while `ce-work` executes the plan. It does not judge if the plan i
 
 ## Why size matters
 
-An agent re-reads its whole context every turn. A unit's cost is about its turns multiplied by its average context, and context grows with every file and command output.
+An agent re-reads its whole context every turn. A unit's cost is about its turns multiplied by its average context, and context grows with every file and command output. So work that goes to workers costs less as several short units than as one long unit.
 
-The orchestrator's context is the most expensive one in a run. `ce-work` keeps authoritative verification and commits there. It also runs a one-unit plan and every chained unit there by default. A chained unit waits on the unit before it and has no peer to run beside. Only independent units go to fresh workers, in parallel waves. A wave costs more tokens in total, but it keeps that work out of the orchestrator's context.
+The orchestrator's context is the most expensive one in a run. `ce-work` keeps authoritative verification and commits there. It also runs a one-unit plan and every chained unit there by default. A chained unit has no other unit in its dependency layer to run beside. Only independent units go to fresh workers, in parallel waves. A wave costs more tokens in total, but it keeps that work out of the orchestrator's context.
 
 ## What this skill leaves to others
 
@@ -37,7 +37,7 @@ Note the signals on each unit. A signal is a reason the unit will run long, not 
 | Signal | Threshold or cue |
 |---|---|
 | Many files | 10 or more edited files. This is `ce-work`'s own line for work that needs a plan. Count a conditional edit as edited. Do not count files the unit only reads or only regenerates. If `Files` is a predicate ("any file a failing test names"), flag `unbounded` and ask for a list. A unit that does not list every file it touches also loses `ce-work`'s cheaper worker model. |
-| Runs inline | The plan has one unit, or the unit depends on the unit before it and no other unit can run beside it. `ce-work` runs it in the orchestrator's context. |
+| Runs inline | The unit is alone in its dependency layer, so no other unit can run beside it. This covers a one-unit plan and each link of a chain. `ce-work` runs it in the orchestrator's context. |
 | Many test scenarios | More than 12 (provisional, no measured basis). A scenario is one assertable behaviour, so a bullet that names seven tests counts seven. A scenario deferred to a later unit counts on that unit, once. |
 | Broad gate | The Verification Contract maps a full or integration suite to this unit, not a focused build, lint or single-package test. |
 | Iterates until green | The unit fixes failures or reconciles a test surface, and the plan does not say which failures already exist on the base branch. Without that baseline the unit debugs inherited breakage and has no stop point. |
@@ -49,7 +49,7 @@ Note the signals on each unit. A signal is a reason the unit will run long, not 
 
 A unit can carry any number of these flags.
 
-- **`split`**: the unit has two or more signals, or its Goal joins separate deliverables ("X, Y and Z" is the seam). Split along the deliverables. Split a chained unit only into independent pieces. Pieces that wait on each other still run inline and save nothing. Do not split below the size that repays a worker's ramp-up, because `ce-work` would batch the pieces again and `ce-plan` rejects micro-steps. For an orchestrator-bound unit with work a worker could do, move that work into its own unit and keep the orchestrator part small.
+- **`split`**: the unit has two or more signals other than Runs inline, or its Goal joins separate deliverables ("X, Y and Z" is the seam). Split along the deliverables. Split a chained unit only into independent pieces. Pieces that wait on each other still run inline and save nothing. Do not split below the size that repays a worker's ramp-up, because `ce-work` would batch the pieces again and `ce-plan` rejects micro-steps. For an orchestrator-bound unit with work a worker could do, move that work into its own unit and keep the orchestrator part small.
 - **`orchestrator-bound`**: the unit cannot go to a worker, or it runs inline. Name the parts that still could go to a worker.
 - **`truncate`**: a Verification Contract command for this unit runs a suite, generator, build or verbose CLI and prints all of its output. Propose the log-file form: write to a log, print one line on success, and `tail` the log only on failure. This always applies to orchestrator-bound units.
 - **`unbounded-retry`**: propose the bound in the unit's Execution note. Allow one retry with a different strategy, then return the unit to the orchestrator.
