@@ -1,6 +1,7 @@
 ---
 name: plan-audit
 description: "Audit a ce-plan implementation plan for what it will cost to execute, and optionally fix its unit sizing. Use after ce-plan has finished and handed off, before ce-work runs, or when a plan's units look large."
+disable-model-invocation: true
 ---
 
 # Plan Audit
