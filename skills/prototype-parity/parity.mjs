@@ -86,11 +86,17 @@ export function diff(proto, app) {
     row("page", "content column", `${proto.root.width}px (max ${proto.root.maxWidth})`, `${app.root.width}px (max ${app.root.maxWidth})`)
   if (proto.root.font !== app.root.font) row("page", "base font", proto.root.font, app.root.font)
 
-  // shortcut: tables pair by position, pair by header set when a screen has several tables in a different order
-  proto.tables.forEach((pt, ti) => {
-    const at = app.tables[ti]
+  // Tables pair on the same headers, then leftovers in order. An app table left over is extra: the prototype decides what belongs.
+  const key = (h) => h.toLowerCase()
+  const heads = (t) => t.heads.map(key).join()
+  const spare = [...app.tables]
+  const pairs = proto.tables.map((pt) => {
+    const i = spare.findIndex((at) => heads(at) === heads(pt))
+    return [pt, i < 0 ? undefined : spare.splice(i, 1)[0]]
+  })
+  for (const pair of pairs) pair[1] ??= spare.shift()
+  pairs.forEach(([pt, at], ti) => {
     if (!at) return row(`table ${ti + 1}`, "(whole table)", pt.heads.join(", "), "missing")
-    const key = (h) => h.toLowerCase()
     if (pt.heads.map(key).join() !== at.heads.map(key).join()) row(`table ${ti + 1}`, "columns", pt.heads.join(", "), at.heads.join(", "))
     for (const pc of pt.cols) {
       const ac = at.cols.find((c) => key(c.name) === key(pc.name))
@@ -112,6 +118,7 @@ export function diff(proto, app) {
       if (po.length || ao.length) row(area, "text shapes", po.slice(0, 6).join(" ¦ "), ao.slice(0, 6).join(" ¦ "))
     }
   })
+  for (const at of spare) row("table", "(whole table)", "missing", at.heads.join(", ") || "(no headers)")
 
   // Controls with the same key compare as sets of variants, so a repeat that differs shows and order does not matter.
   const variants = (item, ps, as) => {

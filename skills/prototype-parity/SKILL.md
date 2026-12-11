@@ -70,7 +70,7 @@ node "$P" diff design.json app.json > diff.md
 | Row | What it catches |
 |---|---|
 | `content column`, `base font` | The column's width and `max-width`. The root's font family and line-height, once per run. Cell and control fonts only say `sans` or `mono`. |
-| `columns`, `(whole table)`, `(column)` | A table or column that is absent or has other headers. |
+| `columns`, `(whole table)`, `(column)` | A table or column that one side does not have, or that has other headers. Tables pair on the same headers first, then in order. An app table with no partner shows as `missing` on the prototype side. A table without a `<thead>` uses its first row as its headers. |
 | `header font`, `header padding`, `header align` | The header cell of each column. |
 | `cell padding`, `align`, `valign`, `wrap` | The most common value in the column's body cells. |
 | `run layouts` | The text runs in each cell, in order, as size/weight/family/colour, plus `/link` inside a link or button. Catches font sizes, the bold part, the order of parts, and links that should not be there. |
@@ -87,8 +87,6 @@ The dump cannot see the items below. Compare them on screenshots of both sides a
 
 Known limits of the differ:
 
-- Tables pair by position. The diff does not report extra tables on the app side.
-- A table without `thead th` cells is not compared at all.
 - The dump reads only the first 40 body rows of each table.
 - Controls with the same kind and text compare as a set of variants. So two that swap places do not show, and a different count does not show.
 - A design switch that is a plain button and an app `role=switch` get different keys. Each shows as a `missing` row. Compare the two boxes by hand.

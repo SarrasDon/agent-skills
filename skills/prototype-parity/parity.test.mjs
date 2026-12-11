@@ -49,3 +49,12 @@ test("runs through a symlinked skill folder, as link.sh installs it", () => {
   assert.equal(run.status, 2)
   assert.match(run.stderr, /usage: node parity\.mjs dump/)
 })
+
+test("tables pair by headers, and an extra app table shows", () => {
+  const table = (heads, font) => ({ heads, cols: heads.map((name) => ({ name, head: { font }, cells: [] })) })
+  const at = (tables) => ({ root: { width: 1, maxWidth: "none" }, tables, controls: [] })
+  const out = diff(at([table(["Order"], "12"), table(["Fee"], "12")]), at([table(["Fee"], "12"), table(["Order"], "14"), table(["Log"], "12")])).join("\n")
+  assert.match(out, /col "Order" \| header font \| 12 \| 14/)
+  assert.doesNotMatch(out, /columns/)
+  assert.match(out, /table \| \(whole table\) \| missing \| Log/)
+})

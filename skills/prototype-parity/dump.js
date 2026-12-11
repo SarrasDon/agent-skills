@@ -53,9 +53,12 @@
   }
 
   const tables = [...top.querySelectorAll("table")].filter(shown).map((t) => {
-    const heads = [...t.querySelectorAll("thead th")].map((th) => norm(th.textContent || th.getAttribute("aria-label") || "") || "(blank)")
-    const cols = heads.map((name, i) => ({ name, head: { font: font(t.querySelectorAll("thead th")[i]), ...box(t.querySelectorAll("thead th")[i]) }, cells: [] }))
-    for (const tr of [...t.querySelectorAll("tbody tr")].slice(0, rows))
+    // A table with no <thead> uses its first row as the header, so its cells still get compared.
+    const headRow = t.tHead?.rows[0] ?? t.rows[0]
+    const ths = [...(headRow?.cells ?? [])]
+    const heads = ths.map((th) => norm(th.textContent || th.getAttribute("aria-label") || "") || "(blank)")
+    const cols = heads.map((name, i) => ({ name, head: { font: font(ths[i]), ...box(ths[i]) }, cells: [] }))
+    for (const tr of [...t.tBodies].flatMap((b) => [...b.rows]).filter((r) => r !== headRow).slice(0, rows))
       [...tr.children].forEach((td, i) => {
         if (!cols[i] || td.colSpan > 1) return
         const r = runs(td)
