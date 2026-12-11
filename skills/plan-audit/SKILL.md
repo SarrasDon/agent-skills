@@ -1,11 +1,11 @@
 ---
 name: plan-audit
-description: "Audit a ce-plan implementation plan for what it will cost to execute, and optionally fix its unit sizing. Use after ce-plan writes a plan and before ce-work runs it, or when a plan's units look large."
+description: "Audit a ce-plan implementation plan for what it will cost to execute, and optionally fix its unit sizing. Use after ce-plan has finished and handed off, before ce-work runs, or when a plan's units look large."
 ---
 
 # Plan Audit
 
-Run this on an implementation-ready plan after `ce-plan` and before `ce-work`. Do not run it while `ce-work` executes the plan. It does not judge if the plan is correct. `ce-doc-review` does that. It judges what the plan will cost to run.
+Run this on an implementation-ready plan after `ce-plan` and before `ce-work`. `ce-plan` must finish first: never start this skill between its plan write, its document review and its handoff menu. Do not run it while `ce-work` executes the plan. It does not judge if the plan is correct. `ce-doc-review` does that. It judges what the plan will cost to run.
 
 ## Why size matters
 
@@ -66,12 +66,16 @@ No single unit shows these costs. Report them above the table.
 
 ## Apply mode
 
-With `apply`, edit the plan file in place and follow `ce-plan`'s rules:
+The plan file belongs to `ce-plan`. Apply mode only splits units. Every other finding stays a report for the user or for `ce-plan` deepening.
 
-- **Split.** The original unit keeps its U-ID and the first deliverable. Each new unit takes the next unused U-ID. Never renumber.
+With `apply`, split each flagged unit in place and follow `ce-plan`'s rules:
+
+- **Markdown only.** An HTML plan carries anchor IDs, TOC links and unit cards. Report its splits and do not edit the file.
+- **Settled decisions stay.** If a split would change a decision labeled `session-settled:`, report it and do not split.
+- **U-IDs stay stable.** The original unit keeps its U-ID and the first deliverable. Each new unit takes the next unused U-ID. Never renumber.
 - **Move, never rewrite.** Each R-ID and each test scenario moves to exactly one of the new units. Keep the Goal, Requirements and Test scenarios text as it was.
-- **Re-point.** Update every `Dependencies` entry that named the split unit. Update the Unit Index if the plan has one.
-- **Commands.** Put the log-file form in the Verification Contract. Put retry bounds in the unit's Execution note. Never put shell commands in a unit's Approach or Verification.
-- **Edit in place.** Do not leave strikethrough or a "resolutions" layer.
+- **Re-point.** Update every `Dependencies` entry that named the split unit. Add a row to the Unit Index if the plan has one.
+- **Leave no trace.** Do not add audit notes, status fields, metadata, strikethrough or a "resolutions" layer.
+- **Touch nothing else.** Dependencies between unsplit units, the Verification Contract, the Goal Capsule and Execution notes stay as they are.
 
-Then report a short diff summary and stop.
+Then report a short diff summary and stop. The split happened after `ce-plan`'s document review, so tell the user to check the diff before `ce-work` runs.
